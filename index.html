@@ -508,6 +508,7 @@
       const rankingTab = document.getElementById("tab-ranking");
 
       let active = false;
+      let starting = false;
       let currentScreen = "typing";
       let timer = null;
       let seconds = 60;
@@ -667,6 +668,7 @@
 
       function switchScreen(screen) {
         const nextScreen = screen === "ranking" ? "ranking" : "typing";
+        if (starting && nextScreen !== "typing") return;
         const changed = currentScreen !== nextScreen;
         currentScreen = nextScreen;
         const showTyping = currentScreen === "typing";
@@ -889,11 +891,32 @@
       }
 
       function startGame() {
-        if (active) return;
+        if (active || starting) return;
         if (!questions.length) {
           status.textContent = "問題文が読み込まれていません。questions.txt を確認してください。";
           return;
         }
+        starting = true;
+        startButton.hidden = true;
+        startButton.disabled = true;
+        let countdown = 3;
+        const showCountdown = () => {
+          if (countdown === 0) {
+            starting = false;
+            startButton.disabled = false;
+            beginGame();
+            return;
+          }
+          japanese.textContent = String(countdown);
+          roman.textContent = "準備してください";
+          status.textContent = `${countdown} 秒後にスタート`;
+          countdown--;
+          setTimeout(showCountdown, 1000);
+        };
+        showCountdown();
+      }
+
+      function beginGame() {
         active = true;
         seconds = 60;
         activeStartedAt = performance.now();
