@@ -76,17 +76,14 @@
     .screen-tab:focus-visible { outline: 2px solid #bd286e; outline-offset: 2px; }
 
     .counters {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      margin: 0 auto 15px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 0 auto 12px;
     }
 
     .counter {
-      flex: 1 1 0;
-      min-width: 108px;
-      max-width: 145px;
+      min-width: 0;
       padding: 7px 8px 8px;
       border: 1px solid #999;
       background: #fff;
@@ -115,7 +112,7 @@
 
     .live-detail {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
       gap: 7px;
       margin: 10px 0;
     }
@@ -136,16 +133,29 @@
       font-size: 16px;
     }
 
+    .display-settings {
+      margin: 10px 0;
+      border: 1px solid #aaa;
+      background: #eee;
+      text-align: left;
+    }
+
+    .display-settings summary {
+      padding: 7px 10px;
+      color: #555;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
     .typing-settings {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 8px 14px;
-      margin: 10px 0;
-      padding: 8px;
-      border: 1px solid #aaa;
-      background: #eee;
+      gap: 10px 16px;
+      margin: 0;
+      padding: 10px;
+      border-top: 1px solid #bbb;
       font-size: 12px;
     }
 
@@ -162,6 +172,21 @@
       background: #fff;
       color: #333;
       font: inherit;
+    }
+
+    .display-options {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      gap: 7px 14px;
+      margin: 0;
+      padding: 8px;
+      border: 1px solid #ccc;
+    }
+
+    .display-options legend {
+      padding: 0 4px;
+      color: #666;
     }
 
     .personal-best {
@@ -196,7 +221,10 @@
 
     #japanese ruby { ruby-position: over; }
     #japanese rt { color: #805d42; font-size: .55em; font-weight: normal; }
+    #japanese .typed-complete,
+    #japanese .typed-complete rt { color: #b94e80; }
     #japanese .typed-away { visibility: hidden; }
+    [hidden] { display: none !important; }
 
     #roman {
       min-height: 22px;
@@ -390,34 +418,49 @@
       <div class="counter"><span class="counter-label">打鍵数</span><span class="counter-value" id="strokes">0</span></div>
       <div class="counter"><span class="counter-label">ミス数</span><span class="counter-value" id="mistakes">0</span></div>
       <div class="counter"><span class="counter-label">残り時間</span><span class="counter-value time"><span id="time">60</span><small> 秒</small></span></div>
-      <div class="counter"><span class="counter-label">速度</span><span class="counter-value metric"><span id="wpm">0.0</span><small> WPM</small></span></div>
-      <div class="counter"><span class="counter-label">正確率</span><span class="counter-value metric"><span id="accuracy">100</span><small>%</small></span></div>
-      <div class="counter"><span class="counter-label">連続正解</span><span class="counter-value streak" id="streak">0</span></div>
+      <div class="counter" data-display-item="wpm" hidden><span class="counter-label">速度</span><span class="counter-value metric"><span id="wpm">0.0</span><small> WPM</small></span></div>
+      <div class="counter" data-display-item="accuracy" hidden><span class="counter-label">正確率</span><span class="counter-value metric"><span id="accuracy">100</span><small>%</small></span></div>
+      <div class="counter" data-display-item="streak" hidden><span class="counter-label">連続正解</span><span class="counter-value streak" id="streak">0</span></div>
     </section>
-    <div class="live-detail" aria-label="詳細記録">
-      <div>最高連続正解<strong id="max-streak">0</strong></div>
-      <div>完了文章<strong id="completed-count">0</strong></div>
-      <div>個人ベスト WPM<strong id="personal-best">--- </strong></div>
-      <div>最速クリア<strong id="fastest-question">---</strong></div>
+    <div class="live-detail" id="live-detail" aria-label="詳細記録" hidden>
+      <div data-display-item="maxStreak" hidden>最高連続正解<strong id="max-streak">0</strong></div>
+      <div data-display-item="completedCount" hidden>完了文章<strong id="completed-count">0</strong></div>
+      <div data-display-item="personalBest" hidden>個人ベスト WPM<strong id="personal-best">--- </strong></div>
+      <div data-display-item="fastestQuestion" hidden>最速クリア<strong id="fastest-question">---</strong></div>
     </div>
 
-    <section class="typing-settings" aria-label="タイピング設定">
-      <label for="font-size-setting">文字サイズ
-        <select id="font-size-setting">
-          <option value="small">小</option>
-          <option value="medium" selected>標準</option>
-          <option value="large">大</option>
-          <option value="xlarge">特大</option>
-        </select>
-      </label>
-      <label for="display-mode-setting">問題文
-        <select id="display-mode-setting">
-          <option value="show" selected>全文を表示</option>
-          <option value="hide-typed">入力済みを隠す</option>
-        </select>
-      </label>
-      <label><input id="furigana-setting" type="checkbox" checked>漢字にふりがなを表示</label>
-    </section>
+    <details class="display-settings">
+      <summary>表示設定</summary>
+      <section class="typing-settings" aria-label="表示設定">
+        <label for="font-size-setting">文字サイズ
+          <select id="font-size-setting">
+            <option value="small">小</option>
+            <option value="medium" selected>標準</option>
+            <option value="large">大</option>
+            <option value="xlarge">特大</option>
+          </select>
+        </label>
+        <label for="display-mode-setting">問題文
+          <select id="display-mode-setting">
+            <option value="highlight-typed" selected>入力済みを色分け</option>
+            <option value="show">全文を表示</option>
+            <option value="hide-typed">入力済みを隠す</option>
+          </select>
+        </label>
+        <label><input id="furigana-setting" type="checkbox" checked>漢字にふりがなを表示</label>
+        <fieldset class="display-options">
+          <legend>追加で表示</legend>
+          <label><input type="checkbox" data-display-option="wpm">速度（WPM）</label>
+          <label><input type="checkbox" data-display-option="accuracy">正確率</label>
+          <label><input type="checkbox" data-display-option="streak">連続正解</label>
+          <label><input type="checkbox" data-display-option="maxStreak">最高連続正解</label>
+          <label><input type="checkbox" data-display-option="completedCount">完了文章数</label>
+          <label><input type="checkbox" data-display-option="personalBest">個人ベスト</label>
+          <label><input type="checkbox" data-display-option="fastestQuestion">最速クリア</label>
+          <label><input type="checkbox" data-display-option="keyboard">仮想キーボード</label>
+        </fieldset>
+      </section>
+    </details>
 
     <section class="prompt-box" aria-live="polite">
       <div class="prompt-caption">問題文</div>
@@ -430,9 +473,8 @@
 
     <div class="status" id="status" aria-live="polite">問題文を読み込んでいます…</div>
     <button id="start" type="button" disabled>タイピングスタート</button>
-    <p class="file-note">問題の追加・編集: questions.txt に「表示文|ひらがな」を1行ずつ記入します。漢字の読み仮名は自動表示されます</p>
 
-    <section class="keyboard" aria-label="JIS配列キーボード">
+    <section class="keyboard" id="keyboard" aria-label="JIS配列キーボード" data-display-item="keyboard" hidden>
       <div class="key-row">
         <span class="key" data-key="1">1</span><span class="key" data-key="2">2</span><span class="key" data-key="3">3</span><span class="key" data-key="4">4</span><span class="key" data-key="5">5</span><span class="key" data-key="6">6</span><span class="key" data-key="7" data-alternates="'">7/'</span><span class="key" data-key="8">8</span><span class="key" data-key="9">9</span><span class="key" data-key="0">0</span><span class="key" data-key="-">-</span><span class="key" data-key="^">^</span><span class="key" data-key="\">¥</span><span class="key wide" data-key="Backspace">BS</span>
       </div>
@@ -559,6 +601,11 @@
       const fontSizeSetting = document.getElementById("font-size-setting");
       const displayModeSetting = document.getElementById("display-mode-setting");
       const furiganaSetting = document.getElementById("furigana-setting");
+      const liveDetail = document.getElementById("live-detail");
+      const displayOptionControls = [...document.querySelectorAll("[data-display-option]")];
+      const displayItems = Object.fromEntries(
+        [...document.querySelectorAll("[data-display-item]")].map(item => [item.dataset.displayItem, item])
+      );
 
       let active = false;
       let starting = false;
@@ -589,7 +636,21 @@
       let personalBestWpm = 0;
       let personalBestAccuracy = 0;
       const fontSizes = { small: "18px", medium: "21px", large: "26px", xlarge: "32px" };
-      let settings = { fontSize: "medium", displayMode: "show", furigana: true };
+      let settings = {
+        fontSize: "medium",
+        displayMode: "highlight-typed",
+        furigana: true,
+        visible: {
+          wpm: false,
+          accuracy: false,
+          streak: false,
+          maxStreak: false,
+          completedCount: false,
+          personalBest: false,
+          fastestQuestion: false,
+          keyboard: false
+        }
+      };
 
       try {
         const savedPersonalBest = JSON.parse(localStorage.getItem("typingTrainerPersonalBestV1") || "{}");
@@ -653,7 +714,7 @@
         const kanjiPattern = /[\p{Script=Han}々〆ヶヵ]+/u;
         const segments = prompt.text.match(/[\p{Script=Han}々〆ヶヵ]+|[^\p{Script=Han}々〆ヶヵ]+/gu) || [];
         const reading = [...prompt.kana];
-        const hiddenThrough = active && settings.displayMode === "hide-typed" ? completedKanaLength() : 0;
+        const completedThrough = active ? completedKanaLength() : 0;
         let readingIndex = 0;
 
         segments.forEach((segment, index) => {
@@ -664,19 +725,21 @@
               : reading.length;
             const end = readingEnd < 0 ? reading.length : readingEnd;
             const annotation = reading.slice(readingIndex, end).join("");
-            const isHidden = end > readingIndex && end <= hiddenThrough;
+            const isComplete = end > readingIndex && end <= completedThrough;
             if (settings.furigana && annotation) {
               const ruby = document.createElement("ruby");
               ruby.textContent = segment;
               const rt = document.createElement("rt");
               rt.textContent = annotation;
               ruby.append(rt);
-              if (isHidden) ruby.classList.add("typed-away");
+              if (isComplete && settings.displayMode === "hide-typed") ruby.classList.add("typed-away");
+              if (isComplete && settings.displayMode === "highlight-typed") ruby.classList.add("typed-complete");
               japanese.append(ruby);
             } else {
               const span = document.createElement("span");
               span.textContent = segment;
-              if (isHidden) span.classList.add("typed-away");
+              if (isComplete && settings.displayMode === "hide-typed") span.classList.add("typed-away");
+              if (isComplete && settings.displayMode === "highlight-typed") span.classList.add("typed-complete");
               japanese.append(span);
             }
             readingIndex = end;
@@ -685,10 +748,11 @@
 
           for (const character of segment) {
             const found = findSequence(reading, [character], readingIndex);
-            const isHidden = found >= 0 && found < hiddenThrough;
+            const isComplete = found >= 0 && found < completedThrough;
             const span = document.createElement("span");
             span.textContent = character;
-            if (isHidden) span.classList.add("typed-away");
+            if (isComplete && settings.displayMode === "hide-typed") span.classList.add("typed-away");
+            if (isComplete && settings.displayMode === "highlight-typed") span.classList.add("typed-complete");
             japanese.append(span);
             if (found >= 0) readingIndex = found + 1;
           }
@@ -701,6 +765,17 @@
         furiganaSetting.checked = settings.furigana;
         japanese.style.fontSize = fontSizes[settings.fontSize];
         if (active && prompt) renderJapanese();
+      }
+
+      function applyDisplaySettings() {
+        for (const control of displayOptionControls) {
+          const key = control.dataset.displayOption;
+          const visible = settings.visible[key];
+          control.checked = visible;
+          displayItems[key].hidden = !visible;
+        }
+        liveDetail.hidden = !["maxStreak", "completedCount", "personalBest", "fastestQuestion"]
+          .some(key => settings.visible[key]);
       }
 
       function saveSettings() {
@@ -716,10 +791,16 @@
           const saved = JSON.parse(localStorage.getItem("typingTrainerSettingsV1") || "null");
           if (!saved || typeof saved !== "object") return;
           if (Object.hasOwn(fontSizes, saved.fontSize)) settings.fontSize = saved.fontSize;
-          if (saved.displayMode === "show" || saved.displayMode === "hide-typed") {
+          if (saved.displayMode === "show" || saved.displayMode === "highlight-typed" ||
+              saved.displayMode === "hide-typed") {
             settings.displayMode = saved.displayMode;
           }
           if (typeof saved.furigana === "boolean") settings.furigana = saved.furigana;
+          if (saved.visible && typeof saved.visible === "object") {
+            for (const key of Object.keys(settings.visible)) {
+              if (typeof saved.visible[key] === "boolean") settings.visible[key] = saved.visible[key];
+            }
+          }
         } catch (error) {
           status.textContent = `設定を読み込めません: ${error.message}`;
         }
@@ -1248,6 +1329,13 @@
         applySettings();
         saveSettings();
       });
+      displayOptionControls.forEach(control => {
+        control.addEventListener("change", () => {
+          settings.visible[control.dataset.displayOption] = control.checked;
+          applyDisplaySettings();
+          saveSettings();
+        });
+      });
       typingTab.addEventListener("click", () => switchScreen("typing"));
       rankingTab.addEventListener("click", () => switchScreen("ranking"));
       document.querySelector('[role="tablist"]').addEventListener("keydown", event => {
@@ -1261,6 +1349,7 @@
       document.addEventListener("keydown", handleKey);
       loadSettings();
       applySettings();
+      applyDisplaySettings();
       loadRankings();
       loadQuestions();
     })();
