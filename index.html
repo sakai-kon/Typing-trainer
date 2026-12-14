@@ -77,6 +77,7 @@
 
     .counters {
       display: flex;
+      flex-wrap: wrap;
       justify-content: center;
       gap: 10px;
       margin: 0 auto 15px;
@@ -84,7 +85,8 @@
 
     .counter {
       flex: 1 1 0;
-      max-width: 190px;
+      min-width: 108px;
+      max-width: 145px;
       padding: 7px 8px 8px;
       border: 1px solid #999;
       background: #fff;
@@ -108,6 +110,38 @@
     }
 
     .counter-value.time { color: #d34b73; }
+    .counter-value.metric { color: #3d6f91; }
+    .counter-value.streak { color: #c56c20; }
+
+    .live-detail {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
+      margin: 10px 0;
+    }
+
+    .live-detail div {
+      padding: 6px 4px;
+      border: 1px solid #d0b078;
+      background: #fff9eb;
+      color: #71582e;
+      font-size: 11px;
+    }
+
+    .live-detail strong {
+      display: block;
+      margin-top: 2px;
+      color: #4e6680;
+      font-family: Arial, sans-serif;
+      font-size: 16px;
+    }
+
+    .personal-best {
+      display: inline-block;
+      margin: 3px 0 0;
+      color: #8b4e69;
+      font-size: 12px;
+    }
 
     .prompt-box {
       min-height: 70px;
@@ -302,6 +336,7 @@
       .counters { gap: 5px; }
       .counter { padding: 6px 3px; }
       .counter-value { font-size: 22px; }
+      .live-detail { grid-template-columns: repeat(2, 1fr); }
       .key-row { gap: 2px; margin: 3px 0; }
       .key { height: 31px; font-size: 11px; }
       .key.wide { font-size: 8px; }
@@ -323,7 +358,16 @@
       <div class="counter"><span class="counter-label">打鍵数</span><span class="counter-value" id="strokes">0</span></div>
       <div class="counter"><span class="counter-label">ミス数</span><span class="counter-value" id="mistakes">0</span></div>
       <div class="counter"><span class="counter-label">残り時間</span><span class="counter-value time"><span id="time">60</span><small> 秒</small></span></div>
+      <div class="counter"><span class="counter-label">速度</span><span class="counter-value metric"><span id="wpm">0.0</span><small> WPM</small></span></div>
+      <div class="counter"><span class="counter-label">正確率</span><span class="counter-value metric"><span id="accuracy">100</span><small>%</small></span></div>
+      <div class="counter"><span class="counter-label">連続正解</span><span class="counter-value streak" id="streak">0</span></div>
     </section>
+    <div class="live-detail" aria-label="詳細記録">
+      <div>最高連続正解<strong id="max-streak">0</strong></div>
+      <div>完了文章<strong id="completed-count">0</strong></div>
+      <div>個人ベスト WPM<strong id="personal-best">--- </strong></div>
+      <div>最速クリア<strong id="fastest-question">---</strong></div>
+    </div>
 
     <section class="prompt-box" aria-live="polite">
       <div class="prompt-caption">問題文</div>
@@ -365,8 +409,8 @@
       <p class="rank-status" id="ranking-status" aria-live="polite">ranking.json を読み込んでいます…</p>
       <div class="ranking-table-wrap">
         <table class="ranking-table">
-          <thead><tr><th>順位</th><th>名前</th><th>スコア</th><th>打鍵</th><th>ミス</th></tr></thead>
-          <tbody id="ranking-list"><tr><td class="empty-rank" colspan="5">読み込み中…</td></tr></tbody>
+          <thead><tr><th>順位</th><th>名前</th><th>スコア</th><th>打鍵</th><th>ミス</th><th>WPM</th><th>正確率</th></tr></thead>
+          <tbody id="ranking-list"><tr><td class="empty-rank" colspan="7">読み込み中…</td></tr></tbody>
         </table>
       </div>
       <div class="rank-actions"><button id="refresh-ranking" type="button">ランキング更新</button></div>
@@ -449,6 +493,13 @@
       const strokeDisplay = document.getElementById("strokes");
       const mistakeDisplay = document.getElementById("mistakes");
       const timeDisplay = document.getElementById("time");
+      const wpmDisplay = document.getElementById("wpm");
+      const accuracyDisplay = document.getElementById("accuracy");
+      const streakDisplay = document.getElementById("streak");
+      const maxStreakDisplay = document.getElementById("max-streak");
+      const completedCountDisplay = document.getElementById("completed-count");
+      const personalBestDisplay = document.getElementById("personal-best");
+      const fastestQuestionDisplay = document.getElementById("fastest-question");
       const rankingStatus = document.getElementById("ranking-status");
       const rankingList = document.getElementById("ranking-list");
       const typingView = document.getElementById("typing-view");
@@ -471,6 +522,29 @@
       let clearMissTimeout = null;
       let pendingCompletion = null;
       let rankings = [];
+      let streak = 0;
+      let maxStreak = 0;
+      let completedCount = 0;
+      let activeStartedAt = 0;
+      let pausedAt = 0;
+      let pausedMilliseconds = 0;
+      let questionStartedAt = 0;
+      let questionPausedAt = 0;
+      let questionPausedMilliseconds = 0;
+      let fastestQuestion = Infinity;
+      let personalBestWpm = 0;
+      let personalBestAccuracy = 0;
+
+      try {
+        const savedPersonalBest = JSON.parse(localStorage.getItem("typingTrainerPersonalBestV1") || "{}");
+        personalBestWpm = Number(savedPersonalBest.wpm) || 0;
+        personalBestAccuracy = Number(savedPersonalBest.accuracy) || 0;
+        personalBestDisplay.textContent = personalBestWpm ? personalBestWpm.toFixed(1) : "---";
+      } catch (_) {
+        personalBestWpm = 0;
+        personalBestAccuracy = 0;
+        personalBestDisplay.textContent = "保存不可";
+      }
 
       function parseQuestions(text) {
         const parsed = [];
@@ -517,6 +591,8 @@
           Number.isInteger(record.strokes) && record.strokes >= 0 &&
           Number.isInteger(record.mistakes) && record.mistakes >= 0 &&
           Number.isInteger(record.issue) && record.issue > 0 &&
+          (record.wpm === undefined || (typeof record.wpm === "number" && record.wpm >= 0)) &&
+          (record.accuracy === undefined || (typeof record.accuracy === "number" && record.accuracy >= 0 && record.accuracy <= 100)) &&
           typeof record.date === "string" && !Number.isNaN(Date.parse(record.date));
       }
 
@@ -526,7 +602,7 @@
           const row = document.createElement("tr");
           const item = document.createElement("td");
           item.className = "empty-rank";
-          item.colSpan = 5;
+          item.colSpan = 7;
           item.textContent = "ランキングデータがまだありません";
           row.append(item);
           rankingList.append(row);
@@ -544,7 +620,11 @@
           strokesCell.textContent = String(entry.strokes);
           const mistakesCell = document.createElement("td");
           mistakesCell.textContent = String(entry.mistakes);
-          row.append(rank, name, score, strokesCell, mistakesCell);
+          const wpmCell = document.createElement("td");
+          wpmCell.textContent = Number.isFinite(entry.wpm) ? entry.wpm.toFixed(1) : "---";
+          const accuracyCell = document.createElement("td");
+          accuracyCell.textContent = Number.isFinite(entry.accuracy) ? `${entry.accuracy.toFixed(1).replace(".0", "")}%` : "---";
+          row.append(rank, name, score, strokesCell, mistakesCell, wpmCell, accuracyCell);
           rankingList.append(row);
         });
       }
@@ -572,6 +652,7 @@
         timer = setInterval(() => {
           seconds--;
           timeDisplay.textContent = String(seconds);
+          updateLiveMetrics();
           if (seconds <= 0) finishGame();
         }, 1000);
       }
@@ -598,6 +679,13 @@
 
         if (changed && active) {
           if (showTyping) {
+            if (pausedAt) {
+              const pauseDuration = performance.now() - pausedAt;
+              pausedMilliseconds += pauseDuration;
+              if (questionPausedAt) questionPausedMilliseconds += pauseDuration;
+              pausedAt = 0;
+              questionPausedAt = 0;
+            }
             status.textContent = "ゲームを再開しました";
             startTimer();
             if (matchStates.some(state => state.index === parts.length) &&
@@ -605,6 +693,8 @@
               schedulePendingCompletion();
             }
           } else {
+            pausedAt = performance.now();
+            questionPausedAt = pausedAt;
             clearInterval(timer);
             timer = null;
             clearTimeout(pendingCompletion);
@@ -630,7 +720,11 @@
           `Name: ${name}`,
           `Score: ${score}`,
           `Strokes: ${strokes}`,
-          `Mistakes: ${mistakes}`
+          `Mistakes: ${mistakes}`,
+          `WPM: ${wpmDisplay.textContent}`,
+          `Accuracy: ${accuracyDisplay.textContent}`,
+          `MaxStreak: ${maxStreak}`,
+          `Completed: ${completedCount}`
         ].join("\n");
         const query = new URLSearchParams({
           title: "Typing trainer score submission",
@@ -700,9 +794,36 @@
         parts = romanizationParts(prompt.kana);
         matchStates = [{ index: 0, partial: "" }];
         typed = "";
+        questionStartedAt = performance.now();
+        questionPausedMilliseconds = 0;
         japanese.textContent = prompt.text;
         renderRoman();
         renderKeyboard();
+      }
+
+      function updateLiveMetrics() {
+        const correctKeys = Math.max(0, strokes - mistakes);
+        const now = performance.now();
+        const currentPause = pausedAt ? now - pausedAt : 0;
+        const activeMilliseconds = Math.max(1000, now - activeStartedAt - pausedMilliseconds - currentPause);
+        const minutes = activeMilliseconds / 60000;
+        const wpm = correctKeys / 5 / minutes;
+        const accuracy = strokes ? ((strokes - mistakes) / strokes * 100) : 100;
+        wpmDisplay.textContent = wpm.toFixed(1);
+        accuracyDisplay.textContent = accuracy.toFixed(1).replace(".0", "");
+        streakDisplay.textContent = String(streak);
+        maxStreakDisplay.textContent = String(maxStreak);
+        completedCountDisplay.textContent = String(completedCount);
+      }
+
+      function completeQuestion() {
+        completedCount++;
+        const currentPause = questionPausedAt ? performance.now() - questionPausedAt : 0;
+        const clearSeconds = Math.max(0.1,
+          (performance.now() - questionStartedAt - questionPausedMilliseconds - currentPause) / 1000);
+        fastestQuestion = Math.min(fastestQuestion, clearSeconds);
+        completedCountDisplay.textContent = String(completedCount);
+        fastestQuestionDisplay.textContent = `${fastestQuestion.toFixed(1)}秒`;
       }
 
       function renderRoman() {
@@ -775,12 +896,25 @@
         }
         active = true;
         seconds = 60;
+        activeStartedAt = performance.now();
+        pausedAt = 0;
+        pausedMilliseconds = 0;
         strokes = 0;
         mistakes = 0;
+        streak = 0;
+        maxStreak = 0;
+        completedCount = 0;
+        fastestQuestion = Infinity;
+        fastestQuestionDisplay.textContent = "---";
         missCounts = Object.create(null);
         strokeDisplay.textContent = "0";
         mistakeDisplay.textContent = "0";
         timeDisplay.textContent = "60";
+        wpmDisplay.textContent = "0.0";
+        accuracyDisplay.textContent = "100";
+        streakDisplay.textContent = "0";
+        maxStreakDisplay.textContent = "0";
+        completedCountDisplay.textContent = "0";
         result.hidden = true;
         result.replaceChildren();
         startButton.hidden = true;
@@ -802,6 +936,24 @@
         renderKeyboard();
         startButton.hidden = false;
         startButton.textContent = "もう一度チャレンジ";
+        updateLiveMetrics();
+        const finalWpm = Number(wpmDisplay.textContent);
+        const finalAccuracy = strokes ? ((strokes - mistakes) / strokes * 100) : 100;
+        if (finalWpm > personalBestWpm ||
+            (finalWpm === personalBestWpm && finalAccuracy > personalBestAccuracy)) {
+          personalBestWpm = finalWpm;
+          personalBestAccuracy = finalAccuracy;
+          personalBestDisplay.textContent = finalWpm.toFixed(1);
+          try {
+            localStorage.setItem("typingTrainerPersonalBestV1", JSON.stringify({
+              wpm: finalWpm,
+              accuracy: finalAccuracy
+            }));
+          } catch (error) {
+            personalBestDisplay.textContent = "保存不可";
+            personalBestDisplay.title = error.message;
+          }
+        }
         result.replaceChildren();
         const heading = document.createElement("h2");
         heading.textContent = "★ 苦手キーランキング ★";
@@ -826,6 +978,12 @@
         const scoreLine = document.createElement("p");
         scoreLine.textContent = `今回のスコア: ${Math.max(0, strokes - mistakes)} 点（打鍵数 − ミス数）`;
         result.append(scoreLine);
+        const statsLine = document.createElement("p");
+        statsLine.textContent =
+          `速度 ${wpmDisplay.textContent} WPM ／ 正確率 ${accuracyDisplay.textContent}% ／ ` +
+          `最高連続正解 ${maxStreak} ／ 完了文章 ${completedCount} ／ 最速文章 ` +
+          (fastestQuestion === Infinity ? "---" : `${fastestQuestion.toFixed(1)}秒`);
+        result.append(statsLine);
         const form = document.createElement("form");
         const label = document.createElement("label");
         label.htmlFor = "player-name";
@@ -877,9 +1035,12 @@
         }
         if (nextStates.length) {
           typed += key;
+          streak++;
+          maxStreak = Math.max(maxStreak, streak);
           matchStates = nextStates;
           const completed = matchStates.some(state => state.index === parts.length);
           if (completed) {
+            completeQuestion();
             if (matchStates.some(state => state.index < parts.length)) {
               schedulePendingCompletion();
             } else {
@@ -889,10 +1050,14 @@
             renderRoman();
             renderKeyboard(getNextKeys());
           }
+          updateLiveMetrics();
         } else {
           mistakes++;
+          streak = 0;
           missCounts[key] = (missCounts[key] || 0) + 1;
           mistakeDisplay.textContent = String(mistakes);
+          streakDisplay.textContent = "0";
+          updateLiveMetrics();
           showMiss(key);
         }
       }
