@@ -46,6 +46,35 @@
       font-size: 13px;
     }
 
+    .screen-tabs {
+      display: flex;
+      gap: 5px;
+      margin: 0 0 14px;
+      padding: 0 4px;
+      border-bottom: 2px solid #9a7b9d;
+    }
+
+    .screen-tab {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #a68ba8;
+      border-bottom: 0;
+      border-radius: 4px 4px 0 0;
+      background: #e2dce4;
+      color: #65536a;
+      box-shadow: none;
+    }
+
+    .screen-tab[aria-selected="true"] {
+      position: relative;
+      margin-bottom: -2px;
+      border-color: #d1669b;
+      background: #f6c6dc;
+      color: #8e315a;
+    }
+
+    .screen-tab:focus-visible { outline: 2px solid #bd286e; outline-offset: 2px; }
+
     .counters {
       display: flex;
       justify-content: center;
@@ -217,8 +246,8 @@
     .result input, .rank-actions input { max-width: 100%; padding: 6px; border: 1px solid #999; font: inherit; }
     .file-note { margin: 7px 0; color: #666; font-size: 11px; }
     .leaderboard {
-      margin: 18px 0 0;
-      padding: 10px;
+      margin: 0;
+      padding: 14px;
       border: 2px solid #8e7397;
       background: #f5eafa;
       box-shadow: 2px 2px 0 #aaa;
@@ -254,6 +283,15 @@
     .rank-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
     .rank-actions button { padding: 5px 12px; font-size: 12px; }
     .rank-status { margin: 6px 0; color: #666; font-size: 12px; text-align: center; }
+    .ranking-help {
+      margin: 12px 0 0;
+      padding: 9px;
+      border: 1px dashed #bda8c2;
+      background: #fff;
+      color: #65536a;
+      font-size: 12px;
+      line-height: 1.6;
+    }
     .submit-note { margin: 8px 0 0; color: #755f73; font-size: 11px; }
     .github-submit-link { display: inline-block; margin-top: 9px; color: #0645ad; font-weight: bold; }
     button:disabled { cursor: wait; opacity: .6; }
@@ -275,6 +313,12 @@
     <h1 class="title">◆高速タイピング◆</h1>
     <p class="subtitle">ローマ字入力でどんどん打とう！　めざせ高速打鍵！</p>
 
+    <nav class="screen-tabs" role="tablist" aria-label="画面切り替え">
+      <button class="screen-tab" id="tab-typing" type="button" role="tab" aria-selected="true" aria-controls="typing-view">⌨ タイピング</button>
+      <button class="screen-tab" id="tab-ranking" type="button" role="tab" aria-selected="false" aria-controls="ranking-view" tabindex="-1">★ ランキング</button>
+    </nav>
+
+    <section class="screen-panel" id="typing-view" role="tabpanel" aria-labelledby="tab-typing">
     <section class="counters" aria-label="ゲームの記録">
       <div class="counter"><span class="counter-label">打鍵数</span><span class="counter-value" id="strokes">0</span></div>
       <div class="counter"><span class="counter-label">ミス数</span><span class="counter-value" id="mistakes">0</span></div>
@@ -314,8 +358,9 @@
     </section>
 
     <section class="result" id="result" hidden aria-live="polite"></section>
+    </section>
 
-    <section class="leaderboard" aria-labelledby="leaderboard-title">
+    <section class="leaderboard screen-panel" id="ranking-view" role="tabpanel" aria-labelledby="tab-ranking" hidden>
       <h2 id="leaderboard-title">◆ 打鍵ランキング TOP10 ◆</h2>
       <p class="rank-status" id="ranking-status" aria-live="polite">ranking.json を読み込んでいます…</p>
       <div class="ranking-table-wrap">
@@ -326,6 +371,12 @@
       </div>
       <div class="rank-actions"><button id="refresh-ranking" type="button">ランキング更新</button></div>
       <p class="file-note">スコア = 打鍵数 − ミス数 ／ 記録はGitHub上の ranking.json に保存</p>
+      <div class="ranking-help">
+        <strong>ランキング登録の流れ</strong><br>
+        1. タイピング画面で60秒プレイして名前を入力<br>
+        2. 作成したリンクからGitHubにログインし、Issueを送信<br>
+        3. GitHub Actionsが確認して、ランキングに反映します
+      </div>
     </section>
   </main>
 
@@ -400,8 +451,13 @@
       const timeDisplay = document.getElementById("time");
       const rankingStatus = document.getElementById("ranking-status");
       const rankingList = document.getElementById("ranking-list");
+      const typingView = document.getElementById("typing-view");
+      const rankingView = document.getElementById("ranking-view");
+      const typingTab = document.getElementById("tab-typing");
+      const rankingTab = document.getElementById("tab-ranking");
 
       let active = false;
+      let currentScreen = "typing";
       let timer = null;
       let seconds = 60;
       let strokes = 0;
@@ -509,6 +565,55 @@
           rankingStatus.textContent = `ランキングを取得できません: ${error.message}`;
         }
         renderRankings();
+      }
+
+      function startTimer() {
+        if (!active || currentScreen !== "typing" || timer) return;
+        timer = setInterval(() => {
+          seconds--;
+          timeDisplay.textContent = String(seconds);
+          if (seconds <= 0) finishGame();
+        }, 1000);
+      }
+
+      function schedulePendingCompletion() {
+        clearTimeout(pendingCompletion);
+        pendingCompletion = setTimeout(() => {
+          pendingCompletion = null;
+          if (active && currentScreen === "typing") chooseQuestion();
+        }, 350);
+      }
+
+      function switchScreen(screen) {
+        const nextScreen = screen === "ranking" ? "ranking" : "typing";
+        const changed = currentScreen !== nextScreen;
+        currentScreen = nextScreen;
+        const showTyping = currentScreen === "typing";
+        typingView.hidden = !showTyping;
+        rankingView.hidden = showTyping;
+        typingTab.setAttribute("aria-selected", String(showTyping));
+        rankingTab.setAttribute("aria-selected", String(!showTyping));
+        typingTab.tabIndex = showTyping ? 0 : -1;
+        rankingTab.tabIndex = showTyping ? -1 : 0;
+
+        if (changed && active) {
+          if (showTyping) {
+            status.textContent = "ゲームを再開しました";
+            startTimer();
+            if (matchStates.some(state => state.index === parts.length) &&
+                matchStates.some(state => state.index < parts.length)) {
+              schedulePendingCompletion();
+            }
+          } else {
+            clearInterval(timer);
+            timer = null;
+            clearTimeout(pendingCompletion);
+            pendingCompletion = null;
+            status.textContent = "ランキング表示中はゲームを一時停止しています";
+          }
+        }
+
+        if (!showTyping) loadRankings();
       }
 
       function submitScore(event) {
@@ -681,11 +786,7 @@
         startButton.hidden = true;
         status.textContent = "スタート！　キーを打ってください";
         chooseQuestion();
-        timer = setInterval(() => {
-          seconds--;
-          timeDisplay.textContent = String(seconds);
-          if (seconds <= 0) finishGame();
-        }, 1000);
+        startTimer();
       }
 
       function finishGame() {
@@ -754,10 +855,10 @@
       function handleKey(event) {
         if (event.key === "Escape") {
           event.preventDefault();
-          if (!active) startGame();
+          if (!active && currentScreen === "typing") startGame();
           return;
         }
-        if (!active || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+        if (!active || currentScreen !== "typing" || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
         const key = event.key.toLowerCase();
         if (!/^[a-z0-9\-^\\@\[;:\],./ ]$/.test(key) && key !== "'") return;
         event.preventDefault();
@@ -780,10 +881,7 @@
           const completed = matchStates.some(state => state.index === parts.length);
           if (completed) {
             if (matchStates.some(state => state.index < parts.length)) {
-              pendingCompletion = setTimeout(() => {
-                pendingCompletion = null;
-                if (active) chooseQuestion();
-              }, 350);
+              schedulePendingCompletion();
             } else {
               chooseQuestion();
             }
@@ -800,6 +898,15 @@
       }
 
       startButton.addEventListener("click", startGame);
+      typingTab.addEventListener("click", () => switchScreen("typing"));
+      rankingTab.addEventListener("click", () => switchScreen("ranking"));
+      document.querySelector('[role="tablist"]').addEventListener("keydown", event => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        const nextTab = currentScreen === "typing" ? rankingTab : typingTab;
+        nextTab.focus();
+        nextTab.click();
+      });
       document.getElementById("refresh-ranking").addEventListener("click", loadRankings);
       document.addEventListener("keydown", handleKey);
       loadRankings();
