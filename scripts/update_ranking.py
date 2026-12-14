@@ -17,7 +17,11 @@ SUBMISSION = re.compile(
     r"Name: ([^\r\n]{1,48})\n"
     r"Score: ([0-9]{1,6})\n"
     r"Strokes: ([0-9]{1,6})\n"
-    r"Mistakes: ([0-9]{1,6})$"
+    r"Mistakes: ([0-9]{1,6})"
+    r"(?:\nWPM: ([0-9]{1,6}(?:\.[0-9])?)"
+    r"\nAccuracy: ([0-9]{1,3}(?:\.[0-9])?)"
+    r"\nMaxStreak: ([0-9]{1,6})"
+    r"\nCompleted: ([0-9]{1,4}))?$"
 )
 
 
@@ -32,7 +36,8 @@ def parse_submission(event):
         raise ValueError("Invalid typing score submission format.")
 
     name = match.group(1).strip()
-    score, strokes, mistakes = map(int, match.groups()[1:])
+    name, score_text, strokes_text, mistakes_text, wpm_text, accuracy_text, streak_text, completed_text = match.groups()
+    score, strokes, mistakes = map(int, (score_text, strokes_text, mistakes_text))
     issue_number = issue.get("number")
     created_at = issue.get("created_at")
     if (
@@ -45,10 +50,22 @@ def parse_submission(event):
         or strokes > 5000
         or mistakes > strokes
         or score != strokes - mistakes
+        or (wpm_text is not None and float(wpm_text) > 500)
+        or (accuracy_text is not None and float(accuracy_text) > 100)
+        or (
+            accuracy_text is not None
+            and abs(
+                float(accuracy_text)
+                - (100 if strokes == 0 else (strokes - mistakes) * 100 / strokes)
+            )
+            > 0.11
+        )
+        or (streak_text is not None and int(streak_text) > strokes)
+        or (completed_text is not None and int(completed_text) > strokes)
     ):
         raise ValueError("Typing score submission is outside allowed limits.")
 
-    return {
+    record = {
         "name": name,
         "score": score,
         "strokes": strokes,
@@ -56,6 +73,14 @@ def parse_submission(event):
         "date": created_at,
         "issue": issue_number,
     }
+    if wpm_text is not None and accuracy_text is not None:
+        record.update(
+            wpm=float(wpm_text),
+            accuracy=float(accuracy_text),
+            maxStreak=int(streak_text),
+            completed=int(completed_text),
+        )
+    return record
 
 
 def add_record(data, record):
