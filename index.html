@@ -136,6 +136,34 @@
       font-size: 16px;
     }
 
+    .typing-settings {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px 14px;
+      margin: 10px 0;
+      padding: 8px;
+      border: 1px solid #aaa;
+      background: #eee;
+      font-size: 12px;
+    }
+
+    .typing-settings label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .typing-settings select {
+      max-width: 100%;
+      padding: 3px 5px;
+      border: 1px solid #999;
+      background: #fff;
+      color: #333;
+      font: inherit;
+    }
+
     .personal-best {
       display: inline-block;
       margin: 3px 0 0;
@@ -165,6 +193,10 @@
       font-weight: bold;
       letter-spacing: .04em;
     }
+
+    #japanese ruby { ruby-position: over; }
+    #japanese rt { color: #805d42; font-size: .55em; font-weight: normal; }
+    #japanese .typed-away { visibility: hidden; }
 
     #roman {
       min-height: 22px;
@@ -369,6 +401,24 @@
       <div>最速クリア<strong id="fastest-question">---</strong></div>
     </div>
 
+    <section class="typing-settings" aria-label="タイピング設定">
+      <label for="font-size-setting">文字サイズ
+        <select id="font-size-setting">
+          <option value="small">小</option>
+          <option value="medium" selected>標準</option>
+          <option value="large">大</option>
+          <option value="xlarge">特大</option>
+        </select>
+      </label>
+      <label for="display-mode-setting">問題文
+        <select id="display-mode-setting">
+          <option value="show" selected>全文を表示</option>
+          <option value="hide-typed">入力済みを隠す</option>
+        </select>
+      </label>
+      <label><input id="furigana-setting" type="checkbox" checked>漢字にふりがなを表示</label>
+    </section>
+
     <section class="prompt-box" aria-live="polite">
       <div class="prompt-caption">問題文</div>
       <div id="japanese">スタートボタンを押してね！</div>
@@ -380,7 +430,7 @@
 
     <div class="status" id="status" aria-live="polite">問題文を読み込んでいます…</div>
     <button id="start" type="button" disabled>タイピングスタート</button>
-    <p class="file-note">問題の追加・編集: questions.txt に「表示文|ひらがな」を1行ずつ記入します</p>
+    <p class="file-note">問題の追加・編集: questions.txt に「表示文|ひらがな」を1行ずつ記入します。漢字の読み仮名は自動表示されます</p>
 
     <section class="keyboard" aria-label="JIS配列キーボード">
       <div class="key-row">
@@ -506,6 +556,9 @@
       const rankingView = document.getElementById("ranking-view");
       const typingTab = document.getElementById("tab-typing");
       const rankingTab = document.getElementById("tab-ranking");
+      const fontSizeSetting = document.getElementById("font-size-setting");
+      const displayModeSetting = document.getElementById("display-mode-setting");
+      const furiganaSetting = document.getElementById("furigana-setting");
 
       let active = false;
       let starting = false;
@@ -535,6 +588,8 @@
       let fastestQuestion = Infinity;
       let personalBestWpm = 0;
       let personalBestAccuracy = 0;
+      const fontSizes = { small: "18px", medium: "21px", large: "26px", xlarge: "32px" };
+      let settings = { fontSize: "medium", displayMode: "show", furigana: true };
 
       try {
         const savedPersonalBest = JSON.parse(localStorage.getItem("typingTrainerPersonalBestV1") || "{}");
@@ -571,6 +626,103 @@
         }
         if (!parsed.length) throw new Error("questions.txt に問題がありません。");
         return parsed;
+      }
+
+      function findSequence(haystack, needle, start) {
+        if (!needle.length) return start;
+        for (let i = start; i <= haystack.length - needle.length; i++) {
+          if (needle.every((character, offset) => haystack[i + offset] === character)) return i;
+        }
+        return -1;
+      }
+
+      function completedKanaLength() {
+        const completedParts = Math.max(0, ...matchStates.map(state => state.index));
+        let kanaLength = 0;
+        for (let i = 0; i < completedParts; i++) {
+          const pair = prompt.kana.slice(kanaLength, kanaLength + 2);
+          kanaLength += digraph[pair] ? 2 : 1;
+        }
+        return kanaLength;
+      }
+
+      function renderJapanese() {
+        japanese.replaceChildren();
+        if (!prompt) return;
+
+        const kanjiPattern = /[\p{Script=Han}々〆ヶヵ]+/u;
+        const segments = prompt.text.match(/[\p{Script=Han}々〆ヶヵ]+|[^\p{Script=Han}々〆ヶヵ]+/gu) || [];
+        const reading = [...prompt.kana];
+        const hiddenThrough = active && settings.displayMode === "hide-typed" ? completedKanaLength() : 0;
+        let readingIndex = 0;
+
+        segments.forEach((segment, index) => {
+          if (kanjiPattern.test(segment)) {
+            const nextAnchor = segments[index + 1] ? [...segments[index + 1]] : [];
+            const readingEnd = nextAnchor.length
+              ? findSequence(reading, nextAnchor, readingIndex)
+              : reading.length;
+            const end = readingEnd < 0 ? reading.length : readingEnd;
+            const annotation = reading.slice(readingIndex, end).join("");
+            const isHidden = end > readingIndex && end <= hiddenThrough;
+            if (settings.furigana && annotation) {
+              const ruby = document.createElement("ruby");
+              ruby.textContent = segment;
+              const rt = document.createElement("rt");
+              rt.textContent = annotation;
+              ruby.append(rt);
+              if (isHidden) ruby.classList.add("typed-away");
+              japanese.append(ruby);
+            } else {
+              const span = document.createElement("span");
+              span.textContent = segment;
+              if (isHidden) span.classList.add("typed-away");
+              japanese.append(span);
+            }
+            readingIndex = end;
+            return;
+          }
+
+          for (const character of segment) {
+            const found = findSequence(reading, [character], readingIndex);
+            const isHidden = found >= 0 && found < hiddenThrough;
+            const span = document.createElement("span");
+            span.textContent = character;
+            if (isHidden) span.classList.add("typed-away");
+            japanese.append(span);
+            if (found >= 0) readingIndex = found + 1;
+          }
+        });
+      }
+
+      function applySettings() {
+        fontSizeSetting.value = settings.fontSize;
+        displayModeSetting.value = settings.displayMode;
+        furiganaSetting.checked = settings.furigana;
+        japanese.style.fontSize = fontSizes[settings.fontSize];
+        if (active && prompt) renderJapanese();
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem("typingTrainerSettingsV1", JSON.stringify(settings));
+        } catch (error) {
+          status.textContent = `設定を保存できません: ${error.message}`;
+        }
+      }
+
+      function loadSettings() {
+        try {
+          const saved = JSON.parse(localStorage.getItem("typingTrainerSettingsV1") || "null");
+          if (!saved || typeof saved !== "object") return;
+          if (Object.hasOwn(fontSizes, saved.fontSize)) settings.fontSize = saved.fontSize;
+          if (saved.displayMode === "show" || saved.displayMode === "hide-typed") {
+            settings.displayMode = saved.displayMode;
+          }
+          if (typeof saved.furigana === "boolean") settings.furigana = saved.furigana;
+        } catch (error) {
+          status.textContent = `設定を読み込めません: ${error.message}`;
+        }
       }
 
       async function loadQuestions() {
@@ -798,7 +950,7 @@
         typed = "";
         questionStartedAt = performance.now();
         questionPausedMilliseconds = 0;
-        japanese.textContent = prompt.text;
+        renderJapanese();
         renderRoman();
         renderKeyboard();
       }
@@ -850,12 +1002,6 @@
         restSpan.className = "remaining";
         restSpan.textContent = displayRemaining;
         roman.append(typedSpan, cursor, restSpan);
-        if (state && state.index < parts.length && parts[state.index].length > 1) {
-          const note = document.createElement("small");
-          note.textContent = `  (入力候補: ${parts[state.index].join(" / ")})`;
-          note.style.fontSize = "11px";
-          roman.append(note);
-        }
       }
 
       function renderKeyboard(nextKeys = []) {
@@ -1061,6 +1207,7 @@
           streak++;
           maxStreak = Math.max(maxStreak, streak);
           matchStates = nextStates;
+          renderJapanese();
           const completed = matchStates.some(state => state.index === parts.length);
           if (completed) {
             completeQuestion();
@@ -1086,6 +1233,21 @@
       }
 
       startButton.addEventListener("click", startGame);
+      fontSizeSetting.addEventListener("change", () => {
+        settings.fontSize = fontSizeSetting.value;
+        applySettings();
+        saveSettings();
+      });
+      displayModeSetting.addEventListener("change", () => {
+        settings.displayMode = displayModeSetting.value;
+        applySettings();
+        saveSettings();
+      });
+      furiganaSetting.addEventListener("change", () => {
+        settings.furigana = furiganaSetting.checked;
+        applySettings();
+        saveSettings();
+      });
       typingTab.addEventListener("click", () => switchScreen("typing"));
       rankingTab.addEventListener("click", () => switchScreen("ranking"));
       document.querySelector('[role="tablist"]').addEventListener("keydown", event => {
@@ -1097,6 +1259,8 @@
       });
       document.getElementById("refresh-ranking").addEventListener("click", loadRankings);
       document.addEventListener("keydown", handleKey);
+      loadSettings();
+      applySettings();
       loadRankings();
       loadQuestions();
     })();
