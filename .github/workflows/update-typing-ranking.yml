@@ -1,0 +1,29 @@
+name: Update typing ranking
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update-ranking:
+    if: contains(github.event.issue.body, '<!-- typing-trainer-ranking:v1 -->')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate and update ranking.json
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/update_ranking.py
+
+      - name: Confirm and close submission
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+        run: |
+          gh issue comment "$ISSUE_URL" --body "ランキングへの記録を受け付け、ranking.json に反映しました。"
+          gh issue close "$ISSUE_URL"

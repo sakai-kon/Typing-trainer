@@ -218,19 +218,44 @@
     .file-note { margin: 7px 0; color: #666; font-size: 11px; }
     .leaderboard {
       margin: 18px 0 0;
-      padding: 12px 14px;
-      border: 1px solid #999;
-      background: #f7f7f7;
-      box-shadow: 1px 1px 0 #aaa;
+      padding: 10px;
+      border: 2px solid #8e7397;
+      background: #f5eafa;
+      box-shadow: 2px 2px 0 #aaa;
       text-align: left;
     }
-    .leaderboard h2 { margin: 0 0 8px; color: #a53d6c; font-size: 19px; text-align: center; }
-    .leaderboard ol { margin: 6px 0; padding-left: 28px; }
-    .leaderboard li { padding: 2px 0; }
-    .rank-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
-    .rank-actions button { padding: 6px 12px; font-size: 13px; }
-    .rank-actions label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+    .leaderboard h2 {
+      margin: 0 0 8px;
+      padding: 7px;
+      border: 1px solid #c17a9b;
+      background: #f5cde0;
+      color: #8e315a;
+      font-size: 18px;
+      text-align: center;
+    }
+    .ranking-table-wrap { overflow-x: auto; }
+    .ranking-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      font-size: 13px;
+    }
+    .ranking-table th, .ranking-table td {
+      padding: 6px 7px;
+      border: 1px solid #c8b7cc;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .ranking-table th { background: #e8d9ed; color: #59435f; }
+    .ranking-table tbody tr:nth-child(even) { background: #fbf5fc; }
+    .ranking-table tbody tr:first-child { background: #fff1bd; font-weight: bold; }
+    .ranking-table td:nth-child(2) { text-align: left; }
+    .ranking-table .empty-rank { padding: 14px; color: #777; text-align: center; }
+    .rank-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+    .rank-actions button { padding: 5px 12px; font-size: 12px; }
     .rank-status { margin: 6px 0; color: #666; font-size: 12px; text-align: center; }
+    .submit-note { margin: 8px 0 0; color: #755f73; font-size: 11px; }
+    .github-submit-link { display: inline-block; margin-top: 9px; color: #0645ad; font-weight: bold; }
     button:disabled { cursor: wait; opacity: .6; }
     [hidden] { display: none !important; }
 
@@ -291,14 +316,16 @@
     <section class="result" id="result" hidden aria-live="polite"></section>
 
     <section class="leaderboard" aria-labelledby="leaderboard-title">
-      <h2 id="leaderboard-title">◆ タイピングランキング TOP10 ◆</h2>
-      <p class="rank-status" id="ranking-status" aria-live="polite">ランキングを読み込んでいます…</p>
-      <ol id="ranking-list"></ol>
-      <div class="rank-actions">
-        <button id="export-ranking" type="button">ランキングをJSON保存</button>
-        <label>JSONを読み込む <input id="import-ranking" type="file" accept=".json,application/json"></label>
+      <h2 id="leaderboard-title">◆ 打鍵ランキング TOP10 ◆</h2>
+      <p class="rank-status" id="ranking-status" aria-live="polite">ranking.json を読み込んでいます…</p>
+      <div class="ranking-table-wrap">
+        <table class="ranking-table">
+          <thead><tr><th>順位</th><th>名前</th><th>スコア</th><th>打鍵</th><th>ミス</th></tr></thead>
+          <tbody id="ranking-list"><tr><td class="empty-rank" colspan="5">読み込み中…</td></tr></tbody>
+        </table>
       </div>
-      <p class="file-note">スコアは「打鍵数 − ミス数」。このブラウザーに保存され、JSONで移行できます。</p>
+      <div class="rank-actions"><button id="refresh-ranking" type="button">ランキング更新</button></div>
+      <p class="file-note">スコア = 打鍵数 − ミス数 ／ 記録はGitHub上の ranking.json に保存</p>
     </section>
   </main>
 
@@ -373,7 +400,6 @@
       const timeDisplay = document.getElementById("time");
       const rankingStatus = document.getElementById("ranking-status");
       const rankingList = document.getElementById("ranking-list");
-      const RANKING_STORAGE_KEY = "typingTrainerRankingsV1";
 
       let active = false;
       let timer = null;
@@ -429,109 +455,91 @@
         }
       }
 
-      function compareScores(a, b) {
-        return b.score - a.score || a.mistakes - b.mistakes || a.date.localeCompare(b.date);
-      }
-
       function validRankingRecord(record) {
         return record && typeof record.name === "string" && record.name.length > 0 &&
           record.name.length <= 12 && Number.isInteger(record.score) && record.score >= 0 &&
           Number.isInteger(record.strokes) && record.strokes >= 0 &&
           Number.isInteger(record.mistakes) && record.mistakes >= 0 &&
+          Number.isInteger(record.issue) && record.issue > 0 &&
           typeof record.date === "string" && !Number.isNaN(Date.parse(record.date));
       }
 
       function renderRankings() {
         rankingList.replaceChildren();
         if (!rankings.length) {
-          const item = document.createElement("li");
-          item.textContent = "まだ記録がありません";
-          rankingList.append(item);
+          const row = document.createElement("tr");
+          const item = document.createElement("td");
+          item.className = "empty-rank";
+          item.colSpan = 5;
+          item.textContent = "ランキングデータがまだありません";
+          row.append(item);
+          rankingList.append(row);
           return;
         }
         rankings.forEach((entry, index) => {
-          const item = document.createElement("li");
-          const date = new Date(entry.date).toLocaleDateString("ja-JP");
-          item.textContent = `${entry.name}　${entry.score}点（${entry.strokes}打鍵・ミス${entry.mistakes}）　${date}`;
-          if (index === 0) item.value = 1;
-          rankingList.append(item);
+          const row = document.createElement("tr");
+          const rank = document.createElement("td");
+          rank.textContent = String(index + 1);
+          const name = document.createElement("td");
+          name.textContent = entry.name;
+          const score = document.createElement("td");
+          score.textContent = `${entry.score} 点`;
+          const strokesCell = document.createElement("td");
+          strokesCell.textContent = String(entry.strokes);
+          const mistakesCell = document.createElement("td");
+          mistakesCell.textContent = String(entry.mistakes);
+          row.append(rank, name, score, strokesCell, mistakesCell);
+          rankingList.append(row);
         });
       }
 
-      function saveRankings() {
+      async function loadRankings() {
+        rankingStatus.textContent = "ranking.json を読み込んでいます…";
         try {
-          localStorage.setItem(RANKING_STORAGE_KEY, JSON.stringify(rankings));
-          rankingStatus.textContent = "ランキングをこのブラウザーに保存しました。";
-          return true;
-        } catch (error) {
-          rankingStatus.textContent = `ランキングを保存できません: ${error.message}`;
-          return false;
-        }
-      }
-
-      function loadRankings() {
-        try {
-          const stored = localStorage.getItem(RANKING_STORAGE_KEY);
-          rankings = stored ? JSON.parse(stored) : [];
-          if (!Array.isArray(rankings) || !rankings.every(validRankingRecord)) {
-            throw new Error("保存データの形式が正しくありません。JSONを読み込み直してください。");
+          const response = await fetch(`./ranking.json?${Date.now()}`, { cache: "no-store" });
+          if (!response.ok) throw new Error(`ranking.json を取得できませんでした (${response.status})`);
+          const data = await response.json();
+          if (data.version !== 1 || !Array.isArray(data.rankings) || !data.rankings.every(validRankingRecord)) {
+            throw new Error("ranking.json の形式が正しくありません。");
           }
-          rankings = rankings.sort(compareScores).slice(0, 10);
-          rankingStatus.textContent = "このブラウザーに保存されたランキングです。";
+          rankings = data.rankings.slice(0, 10);
+          rankingStatus.textContent = `${rankings.length} 件の記録（GitHubのranking.json）`;
         } catch (error) {
           rankings = [];
-          rankingStatus.textContent = `ランキングを読み込めません: ${error.message}`;
+          rankingStatus.textContent = `ランキングを取得できません: ${error.message}`;
         }
         renderRankings();
       }
 
-      function saveScore(event) {
+      function submitScore(event) {
         event.preventDefault();
-        const name = new FormData(event.currentTarget).get("playerName").trim();
-        if (!name) return;
-        rankings.push({
-          name,
-          score: Math.max(0, strokes - mistakes),
-          strokes,
-          mistakes,
-          date: new Date().toISOString()
-        });
-        rankings.sort(compareScores);
-        rankings = rankings.slice(0, 10);
-        if (saveRankings()) renderRankings();
-        event.currentTarget.querySelector("button").disabled = true;
-      }
-
-      function exportRankings() {
-        const data = JSON.stringify({ version: 1, rankings }, null, 2);
-        const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "ranking.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        rankingStatus.textContent = "ranking.json を保存しました。";
-      }
-
-      async function importRankings(event) {
-        const input = event.currentTarget;
-        const file = input.files[0];
-        if (!file) return;
-        try {
-          const data = JSON.parse(await file.text());
-          if (data.version !== 1 || !Array.isArray(data.rankings) || !data.rankings.every(validRankingRecord)) {
-            throw new Error("version 1 のランキングJSONではありません。");
-          }
-          rankings = [...rankings, ...data.rankings].sort(compareScores).slice(0, 10);
-          if (saveRankings()) {
-            renderRankings();
-            rankingStatus.textContent = `${data.rankings.length} 件の記録をJSONから取り込みました。`;
-          }
-        } catch (error) {
-          rankingStatus.textContent = `ランキングJSONを読み込めません: ${error.message}`;
-        } finally {
-          input.value = "";
+        const form = event.currentTarget;
+        const name = form.elements.playerName.value.trim().replace(/\s+/gu, " ");
+        if (!name || [...name].length > 12) {
+          rankingStatus.textContent = "名前は1〜12文字で入力してください。";
+          return;
         }
+        const score = Math.max(0, strokes - mistakes);
+        const body = [
+          "<!-- typing-trainer-ranking:v1 -->",
+          `Name: ${name}`,
+          `Score: ${score}`,
+          `Strokes: ${strokes}`,
+          `Mistakes: ${mistakes}`
+        ].join("\n");
+        const query = new URLSearchParams({
+          title: "Typing trainer score submission",
+          body
+        });
+        const link = document.createElement("a");
+        link.className = "github-submit-link";
+        link.href = `https://github.com/sakai-kon/Typing-trainer/issues/new?${query}`;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "GitHubで記録を送信する";
+        form.append(link);
+        form.querySelector("button[type=submit]").disabled = true;
+        rankingStatus.textContent = "GitHubでIssueを作成すると、ランキングに反映されます。";
       }
 
       function romanizationParts(kana) {
@@ -731,10 +739,14 @@
         name.placeholder = "名前";
         const saveButton = document.createElement("button");
         saveButton.type = "submit";
-        saveButton.textContent = "記録を登録";
+        saveButton.textContent = "送信リンクを作成";
         label.append(name);
         form.append(label, document.createTextNode(" "), saveButton);
-        form.addEventListener("submit", saveScore);
+        const note = document.createElement("p");
+        note.className = "submit-note";
+        note.textContent = "GitHubログインが必要です。名前と記録は公開されます（スコアは自己申告）。";
+        form.append(note);
+        form.addEventListener("submit", submitScore);
         result.append(form);
         result.hidden = false;
       }
@@ -788,8 +800,7 @@
       }
 
       startButton.addEventListener("click", startGame);
-      document.getElementById("export-ranking").addEventListener("click", exportRankings);
-      document.getElementById("import-ranking").addEventListener("change", importRankings);
+      document.getElementById("refresh-ranking").addEventListener("click", loadRankings);
       document.addEventListener("keydown", handleKey);
       loadRankings();
       loadQuestions();
