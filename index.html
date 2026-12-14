@@ -1,1 +1,799 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>高速タイピング - 打鍵トレーナー</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "ＭＳ Ｐゴシック", "MS PGothic", "Meiryo", sans-serif;
+      background: #ccc;
+      color: #333;
+    }
 
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      padding: 18px 14px 30px;
+      background: #ccc;
+      font-size: 15px;
+    }
+
+    main {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      text-align: center;
+    }
+
+    .title {
+      margin: 0 0 14px;
+      padding: 9px 12px;
+      border: 2px solid #d1669b;
+      background: #f6c6dc;
+      color: #bd286e;
+      font-size: clamp(24px, 6vw, 34px);
+      font-weight: bold;
+      letter-spacing: .12em;
+      text-shadow: 1px 1px #fff;
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      color: #555;
+      font-size: 13px;
+    }
+
+    .counters {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 15px;
+    }
+
+    .counter {
+      flex: 1 1 0;
+      max-width: 190px;
+      padding: 7px 8px 8px;
+      border: 1px solid #999;
+      background: #fff;
+      box-shadow: 1px 1px 0 #aaa;
+    }
+
+    .counter-label {
+      display: block;
+      color: #666;
+      font-size: 12px;
+    }
+
+    .counter-value {
+      display: block;
+      margin-top: 2px;
+      color: #222;
+      font-family: Arial, sans-serif;
+      font-size: 25px;
+      font-weight: bold;
+      line-height: 1.15;
+    }
+
+    .counter-value.time { color: #d34b73; }
+
+    .prompt-box {
+      min-height: 70px;
+      margin: 9px 0;
+      padding: 12px 15px;
+      border: 1px solid #d29a59;
+      background: #ffe2bd;
+      box-shadow: inset 1px 1px #fff4e6;
+      text-align: left;
+    }
+
+    .prompt-caption {
+      margin-bottom: 5px;
+      color: #8a613c;
+      font-size: 11px;
+    }
+
+    #japanese {
+      min-height: 27px;
+      font-size: 21px;
+      font-weight: bold;
+      letter-spacing: .04em;
+    }
+
+    #roman {
+      min-height: 22px;
+      color: #8a5936;
+      font-family: Arial, sans-serif;
+      font-size: 16px;
+      letter-spacing: .08em;
+      overflow-wrap: anywhere;
+    }
+
+    #roman .typed { color: #b94e80; }
+    #roman .remaining { color: #7d6757; }
+    #roman .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 17px;
+      margin: 0 2px -3px;
+      background: #d24e80;
+      animation: blink .8s step-end infinite;
+    }
+
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .status {
+      min-height: 26px;
+      margin: 9px 0 5px;
+      color: #555;
+      font-size: 13px;
+    }
+
+    button {
+      padding: 7px 20px;
+      border: 1px solid #a34a73;
+      border-radius: 2px;
+      background: linear-gradient(#fff, #f3c7db);
+      color: #8e315a;
+      font: bold 15px "ＭＳ Ｐゴシック", "MS PGothic", "Meiryo", sans-serif;
+      cursor: pointer;
+      box-shadow: 1px 1px 0 #999;
+    }
+
+    button:hover { background: #f9dbe8; }
+    button:active { transform: translate(1px, 1px); box-shadow: none; }
+
+    .keyboard {
+      width: min(700px, 100%);
+      margin: 20px auto 0;
+      padding: 10px 8px 12px;
+      border: 1px solid #999;
+      background: #bdbdbd;
+      box-shadow: 2px 2px 0 #aaa;
+    }
+
+    .key-row {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin: 4px 0;
+    }
+
+    .key {
+      display: flex;
+      flex: 1 1 0;
+      min-width: 0;
+      height: 35px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #888;
+      border-bottom-width: 3px;
+      border-radius: 3px;
+      background: #f6f6f6;
+      color: #444;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      transition: background .08s, color .08s, box-shadow .08s;
+    }
+
+    .key.wide { flex: 1.55 1 0; font-size: 10px; }
+    .key.space { flex: 5 1 0; }
+    .key.next {
+      border-color: #e0a528;
+      background: #fff478;
+      color: #7c5112;
+      box-shadow: 0 0 9px 2px #ffe35d;
+      transform: translateY(-1px);
+    }
+    .key.missed {
+      border-color: #bc3838;
+      background: #f28484;
+      color: #681616;
+      box-shadow: 0 0 8px 1px #e75b5b;
+    }
+
+    .keyboard-note {
+      margin: 8px 0 0;
+      color: #666;
+      font-size: 11px;
+    }
+
+    .result {
+      margin: 15px 0 0;
+      padding: 12px 14px;
+      border: 1px solid #d1669b;
+      background: #fff2f7;
+      color: #8d2856;
+      text-align: left;
+    }
+
+    .result h2 { margin: 0 0 8px; text-align: center; font-size: 19px; }
+    .result p { margin: 6px 0; }
+    .result ol { margin: 5px 0 0; padding-left: 25px; }
+    .result form { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2a8c4; }
+    .result input, .rank-actions input { max-width: 100%; padding: 6px; border: 1px solid #999; font: inherit; }
+    .file-note { margin: 7px 0; color: #666; font-size: 11px; }
+    .leaderboard {
+      margin: 18px 0 0;
+      padding: 12px 14px;
+      border: 1px solid #999;
+      background: #f7f7f7;
+      box-shadow: 1px 1px 0 #aaa;
+      text-align: left;
+    }
+    .leaderboard h2 { margin: 0 0 8px; color: #a53d6c; font-size: 19px; text-align: center; }
+    .leaderboard ol { margin: 6px 0; padding-left: 28px; }
+    .leaderboard li { padding: 2px 0; }
+    .rank-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+    .rank-actions button { padding: 6px 12px; font-size: 13px; }
+    .rank-actions label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+    .rank-status { margin: 6px 0; color: #666; font-size: 12px; text-align: center; }
+    button:disabled { cursor: wait; opacity: .6; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 520px) {
+      body { padding: 12px 8px 22px; }
+      .counters { gap: 5px; }
+      .counter { padding: 6px 3px; }
+      .counter-value { font-size: 22px; }
+      .key-row { gap: 2px; margin: 3px 0; }
+      .key { height: 31px; font-size: 11px; }
+      .key.wide { font-size: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="title">◆高速タイピング◆</h1>
+    <p class="subtitle">ローマ字入力でどんどん打とう！　めざせ高速打鍵！</p>
+
+    <section class="counters" aria-label="ゲームの記録">
+      <div class="counter"><span class="counter-label">打鍵数</span><span class="counter-value" id="strokes">0</span></div>
+      <div class="counter"><span class="counter-label">ミス数</span><span class="counter-value" id="mistakes">0</span></div>
+      <div class="counter"><span class="counter-label">残り時間</span><span class="counter-value time"><span id="time">60</span><small> 秒</small></span></div>
+    </section>
+
+    <section class="prompt-box" aria-live="polite">
+      <div class="prompt-caption">問題文</div>
+      <div id="japanese">スタートボタンを押してね！</div>
+    </section>
+    <section class="prompt-box" aria-live="polite">
+      <div class="prompt-caption">ローマ字</div>
+      <div id="roman">ここに入力する文字が表示されます</div>
+    </section>
+
+    <div class="status" id="status" aria-live="polite">問題文を読み込んでいます…</div>
+    <button id="start" type="button" disabled>タイピングスタート</button>
+    <p class="file-note">問題の追加・編集: questions.txt に「表示文|ひらがな」を1行ずつ記入します</p>
+
+    <section class="keyboard" aria-label="JIS配列キーボード">
+      <div class="key-row">
+        <span class="key" data-key="1">1</span><span class="key" data-key="2">2</span><span class="key" data-key="3">3</span><span class="key" data-key="4">4</span><span class="key" data-key="5">5</span><span class="key" data-key="6">6</span><span class="key" data-key="7" data-alternates="'">7/'</span><span class="key" data-key="8">8</span><span class="key" data-key="9">9</span><span class="key" data-key="0">0</span><span class="key" data-key="-">-</span><span class="key" data-key="^">^</span><span class="key" data-key="\">¥</span><span class="key wide" data-key="Backspace">BS</span>
+      </div>
+      <div class="key-row">
+        <span class="key wide" data-key="Tab">Tab</span><span class="key" data-key="q">Q</span><span class="key" data-key="w">W</span><span class="key" data-key="e">E</span><span class="key" data-key="r">R</span><span class="key" data-key="t">T</span><span class="key" data-key="y">Y</span><span class="key" data-key="u">U</span><span class="key" data-key="i">I</span><span class="key" data-key="o">O</span><span class="key" data-key="p">P</span><span class="key" data-key="@">@</span><span class="key" data-key="[">[</span><span class="key wide" data-key="Enter">Enter</span>
+      </div>
+      <div class="key-row">
+        <span class="key wide" data-key="CapsLock">Caps</span><span class="key" data-key="a">A</span><span class="key" data-key="s">S</span><span class="key" data-key="d">D</span><span class="key" data-key="f">F</span><span class="key" data-key="g">G</span><span class="key" data-key="h">H</span><span class="key" data-key="j">J</span><span class="key" data-key="k">K</span><span class="key" data-key="l">L</span><span class="key" data-key=";">;</span><span class="key" data-key=":">:</span><span class="key" data-key="]">]</span>
+      </div>
+      <div class="key-row">
+        <span class="key wide" data-key="Shift">Shift</span><span class="key" data-key="z">Z</span><span class="key" data-key="x">X</span><span class="key" data-key="c">C</span><span class="key" data-key="v">V</span><span class="key" data-key="b">B</span><span class="key" data-key="n">N</span><span class="key" data-key="m">M</span><span class="key" data-key=",">,</span><span class="key" data-key=".">.</span><span class="key" data-key="/">/</span><span class="key" data-key="\">\\</span><span class="key wide" data-key="Shift">Shift</span>
+      </div>
+      <div class="key-row">
+        <span class="key wide" data-key="Control">Ctrl</span><span class="key wide" data-key="Alt">Alt</span><span class="key" data-key=" ">&nbsp;</span><span class="key space" data-key=" ">Space</span><span class="key" data-key=" ">　</span><span class="key wide" data-key="Alt">Alt</span><span class="key wide" data-key="Control">Ctrl</span>
+      </div>
+      <p class="keyboard-note">黄色：次に打つキー　／　赤色：ミスしたキー</p>
+    </section>
+
+    <section class="result" id="result" hidden aria-live="polite"></section>
+
+    <section class="leaderboard" aria-labelledby="leaderboard-title">
+      <h2 id="leaderboard-title">◆ タイピングランキング TOP10 ◆</h2>
+      <p class="rank-status" id="ranking-status" aria-live="polite">ランキングを読み込んでいます…</p>
+      <ol id="ranking-list"></ol>
+      <div class="rank-actions">
+        <button id="export-ranking" type="button">ランキングをJSON保存</button>
+        <label>JSONを読み込む <input id="import-ranking" type="file" accept=".json,application/json"></label>
+      </div>
+      <p class="file-note">スコアは「打鍵数 − ミス数」。このブラウザーに保存され、JSONで移行できます。</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      let questions = [];
+
+      const single = {
+        あ: ["a"], い: ["i"], う: ["u"], え: ["e"], お: ["o"],
+        か: ["ka", "ca"], き: ["ki"], く: ["ku", "cu", "qu"], け: ["ke"], こ: ["ko", "co"],
+        さ: ["sa"], し: ["si", "shi", "ci"], す: ["su"], せ: ["se"], そ: ["so"],
+        た: ["ta"], ち: ["ti", "chi", "ci"], つ: ["tu", "tsu"], て: ["te"], と: ["to"],
+        な: ["na"], に: ["ni"], ぬ: ["nu"], ね: ["ne"], の: ["no"],
+        は: ["ha"], ひ: ["hi"], ふ: ["hu", "fu"], へ: ["he"], ほ: ["ho"],
+        ま: ["ma"], み: ["mi"], む: ["mu"], め: ["me"], も: ["mo"],
+        や: ["ya"], ゆ: ["yu"], よ: ["yo"],
+        ら: ["ra"], り: ["ri"], る: ["ru"], れ: ["re"], ろ: ["ro"],
+        わ: ["wa"], を: ["wo", "o"], ん: ["n", "nn", "xn", "n'"],
+        が: ["ga"], ぎ: ["gi"], ぐ: ["gu"], げ: ["ge"], ご: ["go"],
+        ざ: ["za"], じ: ["zi", "ji"], ず: ["zu"], ぜ: ["ze"], ぞ: ["zo"],
+        だ: ["da"], ぢ: ["di", "dji"], づ: ["du", "dzu"], で: ["de"], ど: ["do"],
+        ば: ["ba"], び: ["bi"], ぶ: ["bu"], べ: ["be"], ぼ: ["bo"],
+        ぱ: ["pa"], ぴ: ["pi"], ぷ: ["pu"], ぺ: ["pe"], ぽ: ["po"],
+        ぁ: ["xa", "la"], ぃ: ["xi", "li"], ぅ: ["xu", "lu"],
+        ぇ: ["xe", "le"], ぉ: ["xo", "lo"], ゃ: ["xya", "lya"],
+        ゅ: ["xyu", "lyu"], ょ: ["xyo", "lyo"], ゎ: ["xwa", "lwa"],
+        ゕ: ["xka", "lka"], ゖ: ["xke", "lke"], ゔ: ["vu"],
+        っ: ["xtu", "ltu", "xtsu", "ltsu"],
+        ー: ["-"], "、": [","], "。": ["."]
+      };
+      const digraph = {
+        きゃ: ["kya"], きゅ: ["kyu"], きょ: ["kyo"],
+        しゃ: ["sya", "sha"], しゅ: ["syu", "shu"], しょ: ["syo", "sho"],
+        ちゃ: ["tya", "cha"], ちゅ: ["tyu", "chu"], ちょ: ["tyo", "cho"],
+        にゃ: ["nya"], にゅ: ["nyu"], にょ: ["nyo"],
+        ひゃ: ["hya"], ひゅ: ["hyu"], ひょ: ["hyo"],
+        みゃ: ["mya"], みゅ: ["myu"], みょ: ["myo"],
+        りゃ: ["rya"], りゅ: ["ryu"], りょ: ["ryo"],
+        ぎゃ: ["gya"], ぎゅ: ["gyu"], ぎょ: ["gyo"],
+        じゃ: ["zya", "ja", "jya"], じゅ: ["zyu", "ju", "jyu"], じょ: ["zyo", "jo", "jyo"],
+        びゃ: ["bya"], びゅ: ["byu"], びょ: ["byo"],
+        ぴゃ: ["pya"], ぴゅ: ["pyu"], ぴょ: ["pyo"],
+        いぇ: ["ye", "ixe", "ile"],
+        きぇ: ["kye", "kixe", "kile"], ぎぇ: ["gye", "gixe", "gile"],
+        しぇ: ["sye", "she", "sixe", "sile"],
+        じぇ: ["zye", "je", "jye", "zixe", "zile"],
+        ちぇ: ["tye", "che", "chye", "tixe", "tile"],
+        にぇ: ["nye"], ひぇ: ["hye"], みぇ: ["mye"], りぇ: ["rye"],
+        うぁ: ["wha", "uxa", "ula"], うぃ: ["wi", "whi", "uxi", "uli"],
+        うぇ: ["we", "whe", "uxe", "ule"], うぉ: ["who", "uxo", "ulo"],
+        くぁ: ["kwa", "qwa"], くぃ: ["kwi", "qwi"], くぇ: ["kwe", "qwe"], くぉ: ["kwo", "qwo"],
+        くゎ: ["kwa", "qwa"], ぐぁ: ["gwa"], ぐぃ: ["gwi"], ぐぇ: ["gwe"], ぐぉ: ["gwo"],
+        すぃ: ["swi"], ずぃ: ["zwi"], つぁ: ["tsa", "tsuxa", "tsula"],
+        つぃ: ["tsi", "tsixi", "tsili"], つぇ: ["tse", "tsixe", "tsile"], つぉ: ["tso", "tsuxo", "tsulo"],
+        てぃ: ["thi", "texi", "teli"], てゅ: ["thu", "texyu", "telyu"],
+        でぃ: ["dhi", "dexi", "deli"], でゅ: ["dhu", "dexyu", "delyu"],
+        とぅ: ["twu", "toxu", "tolu"], どぅ: ["dwu", "doxu", "dolu"],
+        ふぁ: ["fa", "fuxa", "fula"], ふぃ: ["fi", "fyi", "fuxi", "fuli"],
+        ふぇ: ["fe", "fuxe", "fule"], ふぉ: ["fo", "fuxo", "fulo"],
+        ふゃ: ["fya"], ふゅ: ["fyu"], ふょ: ["fyo"],
+        ゔぁ: ["va"], ゔぃ: ["vi"], ゔぇ: ["ve"], ゔぉ: ["vo"], ゔゅ: ["vyu"]
+      };
+
+      const keys = [...document.querySelectorAll(".key")];
+      const japanese = document.getElementById("japanese");
+      const roman = document.getElementById("roman");
+      const status = document.getElementById("status");
+      const startButton = document.getElementById("start");
+      const result = document.getElementById("result");
+      const strokeDisplay = document.getElementById("strokes");
+      const mistakeDisplay = document.getElementById("mistakes");
+      const timeDisplay = document.getElementById("time");
+      const rankingStatus = document.getElementById("ranking-status");
+      const rankingList = document.getElementById("ranking-list");
+      const RANKING_STORAGE_KEY = "typingTrainerRankingsV1";
+
+      let active = false;
+      let timer = null;
+      let seconds = 60;
+      let strokes = 0;
+      let mistakes = 0;
+      let prompt = null;
+      let parts = [];
+      let matchStates = [];
+      let typed = "";
+      let previousQuestion = -1;
+      let missCounts = Object.create(null);
+      let clearMissTimeout = null;
+      let pendingCompletion = null;
+      let rankings = [];
+
+      function parseQuestions(text) {
+        const parsed = [];
+        const errors = [];
+        text.split(/\r?\n/).forEach((line, index) => {
+          const value = line.trim();
+          if (!value || value.startsWith("#")) return;
+          const separator = value.indexOf("|");
+          if (separator < 1) {
+            errors.push(index + 1);
+            return;
+          }
+          const questionText = value.slice(0, separator).trim();
+          const kana = value.slice(separator + 1).trim();
+          if (!questionText || !/^[ぁ-ゖー、。]+$/.test(kana)) {
+            errors.push(index + 1);
+            return;
+          }
+          parsed.push({ text: questionText, kana });
+        });
+        if (errors.length) {
+          throw new Error(`questions.txt の ${errors.join("、")} 行目を「表示文|ひらがな」の形式にしてください。`);
+        }
+        if (!parsed.length) throw new Error("questions.txt に問題がありません。");
+        return parsed;
+      }
+
+      async function loadQuestions() {
+        try {
+          const response = await fetch("./questions.txt", { cache: "no-store" });
+          if (!response.ok) throw new Error(`questions.txt を取得できませんでした (${response.status})`);
+          questions = parseQuestions(await response.text());
+          startButton.disabled = false;
+          status.textContent = `${questions.length} 問を読み込みました。Escキー または「タイピングスタート」で開始`;
+        } catch (error) {
+          status.textContent = `問題文を読み込めません: ${error.message}（HTTPサーバーから開いてください）`;
+          startButton.disabled = true;
+        }
+      }
+
+      function compareScores(a, b) {
+        return b.score - a.score || a.mistakes - b.mistakes || a.date.localeCompare(b.date);
+      }
+
+      function validRankingRecord(record) {
+        return record && typeof record.name === "string" && record.name.length > 0 &&
+          record.name.length <= 12 && Number.isInteger(record.score) && record.score >= 0 &&
+          Number.isInteger(record.strokes) && record.strokes >= 0 &&
+          Number.isInteger(record.mistakes) && record.mistakes >= 0 &&
+          typeof record.date === "string" && !Number.isNaN(Date.parse(record.date));
+      }
+
+      function renderRankings() {
+        rankingList.replaceChildren();
+        if (!rankings.length) {
+          const item = document.createElement("li");
+          item.textContent = "まだ記録がありません";
+          rankingList.append(item);
+          return;
+        }
+        rankings.forEach((entry, index) => {
+          const item = document.createElement("li");
+          const date = new Date(entry.date).toLocaleDateString("ja-JP");
+          item.textContent = `${entry.name}　${entry.score}点（${entry.strokes}打鍵・ミス${entry.mistakes}）　${date}`;
+          if (index === 0) item.value = 1;
+          rankingList.append(item);
+        });
+      }
+
+      function saveRankings() {
+        try {
+          localStorage.setItem(RANKING_STORAGE_KEY, JSON.stringify(rankings));
+          rankingStatus.textContent = "ランキングをこのブラウザーに保存しました。";
+          return true;
+        } catch (error) {
+          rankingStatus.textContent = `ランキングを保存できません: ${error.message}`;
+          return false;
+        }
+      }
+
+      function loadRankings() {
+        try {
+          const stored = localStorage.getItem(RANKING_STORAGE_KEY);
+          rankings = stored ? JSON.parse(stored) : [];
+          if (!Array.isArray(rankings) || !rankings.every(validRankingRecord)) {
+            throw new Error("保存データの形式が正しくありません。JSONを読み込み直してください。");
+          }
+          rankings = rankings.sort(compareScores).slice(0, 10);
+          rankingStatus.textContent = "このブラウザーに保存されたランキングです。";
+        } catch (error) {
+          rankings = [];
+          rankingStatus.textContent = `ランキングを読み込めません: ${error.message}`;
+        }
+        renderRankings();
+      }
+
+      function saveScore(event) {
+        event.preventDefault();
+        const name = new FormData(event.currentTarget).get("playerName").trim();
+        if (!name) return;
+        rankings.push({
+          name,
+          score: Math.max(0, strokes - mistakes),
+          strokes,
+          mistakes,
+          date: new Date().toISOString()
+        });
+        rankings.sort(compareScores);
+        rankings = rankings.slice(0, 10);
+        if (saveRankings()) renderRankings();
+        event.currentTarget.querySelector("button").disabled = true;
+      }
+
+      function exportRankings() {
+        const data = JSON.stringify({ version: 1, rankings }, null, 2);
+        const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "ranking.json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        rankingStatus.textContent = "ranking.json を保存しました。";
+      }
+
+      async function importRankings(event) {
+        const input = event.currentTarget;
+        const file = input.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          if (data.version !== 1 || !Array.isArray(data.rankings) || !data.rankings.every(validRankingRecord)) {
+            throw new Error("version 1 のランキングJSONではありません。");
+          }
+          rankings = [...rankings, ...data.rankings].sort(compareScores).slice(0, 10);
+          if (saveRankings()) {
+            renderRankings();
+            rankingStatus.textContent = `${data.rankings.length} 件の記録をJSONから取り込みました。`;
+          }
+        } catch (error) {
+          rankingStatus.textContent = `ランキングJSONを読み込めません: ${error.message}`;
+        } finally {
+          input.value = "";
+        }
+      }
+
+      function romanizationParts(kana) {
+        const syllables = [];
+        for (let i = 0; i < kana.length;) {
+          const pair = kana.slice(i, i + 2);
+          if (digraph[pair]) {
+            syllables.push(digraph[pair]);
+            i += 2;
+            continue;
+          }
+          const char = kana[i];
+          if (char === "っ") {
+            syllables.push(null);
+          } else {
+            syllables.push(single[char] || [char]);
+          }
+          i++;
+        }
+
+        return syllables.map((options, index) => {
+          if (options) return options;
+          const following = syllables[index + 1] || [];
+          const doubled = following.map(option => option[0])
+            .filter(letter => /^[bcdfghjklmpqrstvwxyz]$/.test(letter));
+          return [...new Set(["xtu", "ltu", "xtsu", "ltsu", ...doubled])];
+        });
+      }
+
+      function advanceStates(states, key) {
+        const next = new Map();
+        for (const state of states) {
+          if (state.index >= parts.length) continue;
+          const typedOption = state.partial + key;
+          for (const option of parts[state.index]) {
+            if (!option.startsWith(typedOption)) continue;
+            const result = option === typedOption
+              ? { index: state.index + 1, partial: "" }
+              : { index: state.index, partial: typedOption };
+            next.set(`${result.index}:${result.partial}`, result);
+          }
+        }
+        return [...next.values()];
+      }
+
+      function chooseQuestion() {
+        let next;
+        do {
+          next = Math.floor(Math.random() * questions.length);
+        } while (questions.length > 1 && next === previousQuestion);
+        previousQuestion = next;
+        prompt = questions[next];
+        parts = romanizationParts(prompt.kana);
+        matchStates = [{ index: 0, partial: "" }];
+        typed = "";
+        japanese.textContent = prompt.text;
+        renderRoman();
+        renderKeyboard();
+      }
+
+      function renderRoman() {
+        const state = [...matchStates].sort((a, b) => b.index - a.index || b.partial.length - a.partial.length)[0];
+        let displayRemaining = "";
+        if (state && state.index < parts.length) {
+          const options = parts[state.index];
+          const current = options.find(option => option.startsWith(state.partial)) || options[0];
+          displayRemaining = current.slice(state.partial.length);
+          for (let i = state.index + 1; i < parts.length; i++) {
+            displayRemaining += parts[i][0];
+          }
+        }
+        roman.replaceChildren();
+        const typedSpan = document.createElement("span");
+        typedSpan.className = "typed";
+        typedSpan.textContent = typed;
+        const cursor = document.createElement("span");
+        cursor.className = "cursor";
+        cursor.setAttribute("aria-hidden", "true");
+        const restSpan = document.createElement("span");
+        restSpan.className = "remaining";
+        restSpan.textContent = displayRemaining;
+        roman.append(typedSpan, cursor, restSpan);
+        if (state && state.index < parts.length && parts[state.index].length > 1) {
+          const note = document.createElement("small");
+          note.textContent = `  (入力候補: ${parts[state.index].join(" / ")})`;
+          note.style.fontSize = "11px";
+          roman.append(note);
+        }
+      }
+
+      function renderKeyboard(nextKeys = []) {
+        keys.forEach(key => {
+          const keyValues = [key.dataset.key, ...(key.dataset.alternates || "").split(",")].map(value => value.toLowerCase());
+          key.classList.toggle("next", keyValues.some(value => nextKeys.includes(value)));
+        });
+      }
+
+      function showMiss(key) {
+        keys.forEach(element => {
+          const keyValues = [element.dataset.key, ...(element.dataset.alternates || "").split(",")].map(value => value.toLowerCase());
+          element.classList.toggle("missed", keyValues.includes(key));
+        });
+        clearTimeout(clearMissTimeout);
+        clearMissTimeout = setTimeout(() => {
+          keys.forEach(element => element.classList.remove("missed"));
+          renderKeyboard(getNextKeys());
+        }, 450);
+      }
+
+      function getNextKeys() {
+        const next = new Set();
+        for (const state of matchStates) {
+          if (state.index >= parts.length) continue;
+          for (const option of parts[state.index]) {
+            if (option.startsWith(state.partial) && option.length > state.partial.length) {
+              next.add(option[state.partial.length]);
+            }
+          }
+        }
+        return [...next];
+      }
+
+      function startGame() {
+        if (active) return;
+        if (!questions.length) {
+          status.textContent = "問題文が読み込まれていません。questions.txt を確認してください。";
+          return;
+        }
+        active = true;
+        seconds = 60;
+        strokes = 0;
+        mistakes = 0;
+        missCounts = Object.create(null);
+        strokeDisplay.textContent = "0";
+        mistakeDisplay.textContent = "0";
+        timeDisplay.textContent = "60";
+        result.hidden = true;
+        result.replaceChildren();
+        startButton.hidden = true;
+        status.textContent = "スタート！　キーを打ってください";
+        chooseQuestion();
+        timer = setInterval(() => {
+          seconds--;
+          timeDisplay.textContent = String(seconds);
+          if (seconds <= 0) finishGame();
+        }, 1000);
+      }
+
+      function finishGame() {
+        if (!active) return;
+        active = false;
+        clearInterval(timer);
+        clearTimeout(pendingCompletion);
+        timer = null;
+        pendingCompletion = null;
+        japanese.textContent = "Time Out!! お疲れさまでした";
+        roman.textContent = "60秒間の記録です";
+        status.textContent = `打鍵数 ${strokes} 回　／　ミス数 ${mistakes} 回`;
+        renderKeyboard();
+        startButton.hidden = false;
+        startButton.textContent = "もう一度チャレンジ";
+        result.replaceChildren();
+        const heading = document.createElement("h2");
+        heading.textContent = "★ 苦手キーランキング ★";
+        result.append(heading);
+        const description = document.createElement("p");
+        description.textContent = "ミスが多かったキー（上位5つ）";
+        result.append(description);
+        const ranking = Object.entries(missCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
+        const list = document.createElement("ol");
+        if (ranking.length) {
+          ranking.forEach(([key, count]) => {
+            const item = document.createElement("li");
+            item.textContent = `${key.toUpperCase()}　${count}回`;
+            list.append(item);
+          });
+        } else {
+          const item = document.createElement("li");
+          item.textContent = "ミスなし！すばらしい！";
+          list.append(item);
+        }
+        result.append(list);
+        const scoreLine = document.createElement("p");
+        scoreLine.textContent = `今回のスコア: ${Math.max(0, strokes - mistakes)} 点（打鍵数 − ミス数）`;
+        result.append(scoreLine);
+        const form = document.createElement("form");
+        const label = document.createElement("label");
+        label.htmlFor = "player-name";
+        label.textContent = "ランキングに登録する名前（12文字まで） ";
+        const name = document.createElement("input");
+        name.id = "player-name";
+        name.name = "playerName";
+        name.type = "text";
+        name.maxLength = 12;
+        name.required = true;
+        name.autocomplete = "nickname";
+        name.placeholder = "名前";
+        const saveButton = document.createElement("button");
+        saveButton.type = "submit";
+        saveButton.textContent = "記録を登録";
+        label.append(name);
+        form.append(label, document.createTextNode(" "), saveButton);
+        form.addEventListener("submit", saveScore);
+        result.append(form);
+        result.hidden = false;
+      }
+
+      function handleKey(event) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (!active) startGame();
+          return;
+        }
+        if (!active || event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return;
+        const key = event.key.toLowerCase();
+        if (!/^[a-z0-9\-^\\@\[;:\],./ ]$/.test(key) && key !== "'") return;
+        event.preventDefault();
+        strokes++;
+        strokeDisplay.textContent = String(strokes);
+
+        if (pendingCompletion) {
+          clearTimeout(pendingCompletion);
+          pendingCompletion = null;
+        }
+
+        let nextStates = advanceStates(matchStates, key);
+        if (!nextStates.length && matchStates.some(state => state.index === parts.length)) {
+          chooseQuestion();
+          nextStates = advanceStates(matchStates, key);
+        }
+        if (nextStates.length) {
+          typed += key;
+          matchStates = nextStates;
+          const completed = matchStates.some(state => state.index === parts.length);
+          if (completed) {
+            if (matchStates.some(state => state.index < parts.length)) {
+              pendingCompletion = setTimeout(() => {
+                pendingCompletion = null;
+                if (active) chooseQuestion();
+              }, 350);
+            } else {
+              chooseQuestion();
+            }
+          } else {
+            renderRoman();
+            renderKeyboard(getNextKeys());
+          }
+        } else {
+          mistakes++;
+          missCounts[key] = (missCounts[key] || 0) + 1;
+          mistakeDisplay.textContent = String(mistakes);
+          showMiss(key);
+        }
+      }
+
+      startButton.addEventListener("click", startGame);
+      document.getElementById("export-ranking").addEventListener("click", exportRankings);
+      document.getElementById("import-ranking").addEventListener("change", importRankings);
+      document.addEventListener("keydown", handleKey);
+      loadRankings();
+      loadQuestions();
+    })();
+  </script>
+</body>
+</html>
